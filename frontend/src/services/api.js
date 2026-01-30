@@ -36,8 +36,8 @@ export const authService = {
     }
     return response.data;
   },
-  register: async (username, email, role, password) => {
-    const response = await api.post('/auth/register', { username, email, role, password });
+  register: async (username, email, role, password, institute_name) => {
+    const response = await api.post('/auth/register', { username, email, role, password, institute_name });
     return response.data;
   },
   logout: () => {
@@ -46,6 +46,18 @@ export const authService = {
   },
   getCurrentUser: async () => {
     const response = await api.get('/auth/me');
+    return response.data;
+  },
+  verifyOTP: async (email, otp) => {
+    const response = await api.post('/auth/verify-otp', { email, otp });
+    return response.data;
+  },
+  resendOTP: async (email) => {
+    const response = await api.post('/auth/resend-otp', { email });
+    return response.data;
+  },
+  rejectApplication: async (appId, reason) => {
+    const response = await api.post(`/company/application/${appId}/reject`, { reason });
     return response.data;
   }
 };

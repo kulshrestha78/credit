@@ -5,7 +5,7 @@ from backend.database import get_db
 from backend.models.user import User, UserRole
 from backend.models.internship import Internship, Application, ApplicationStatus
 from backend.models.credit import CreditRequest, CreditStatus
-from backend.schemas.internship import InternshipCreate, InternshipResponse, ApplicationResponse, CompletionRequest
+from backend.schemas.internship import InternshipCreate, InternshipResponse, ApplicationResponse, CompletionRequest, RejectRequest
 from backend.core.security import get_current_user
 from backend.services.credit_engine import calculate_credits
 from backend.services.audit import create_audit_log
@@ -73,3 +73,33 @@ def complete_internship(app_id: int, completion: CompletionRequest, db: Session 
     db.commit()
     
     return {"message": "Internship marked completed and credits assigned", "credits": credits}
+
+@router.post("/application/{app_id}/reject")
+def reject_application(app_id: int, reject_data: RejectRequest, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    if current_user.role != UserRole.COMPANY:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    app = db.query(Application).filter(Application.id == app_id).first()
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    if app.internship.company_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not your intern")
+    
+    app.status = ApplicationStatus.REJECTED
+    app.rejection_reason = reject_data.reason
+    
+    db.commit()
+    
+    # Send Rejection Email (Mock)
+    print(f"========================================")
+    print(f"REJECTION EMAIL SENT TO: {app.student.email}")
+    print(f"SUBJECT: Internship Application Update")
+    print(f"Dear {app.student.username},")
+    print(f"Your application for {app.internship.title} has been rejected.")
+    print(f"Reason: {reject_data.reason}")
+    print(f"========================================")
+    
+    create_audit_log(db, "REJECT_APPLICATION", current_user.id, f"Rejected application {app_id} for reason: {reject_data.reason}")
+    
+    return {"message": "Application rejected successfully"}

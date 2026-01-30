@@ -38,6 +38,7 @@ class ApplicationResponse(BaseModel):
     status: str
     hours_worked: Optional[int] = None
     policy_used: Optional[str] = None
+    rejection_reason: Optional[str] = None
     internship: Optional[InternshipResponse] = None
     student: Optional[UserResponse] = None
     credit_request: List[CreditShortResponse] = []
@@ -48,3 +49,6 @@ class ApplicationResponse(BaseModel):
 class CompletionRequest(BaseModel):
     hours: int
     policy: str # UGC or AICTE
+
+class RejectRequest(BaseModel):
+    reason: str

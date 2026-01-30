@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Enum, ForeignKey, DateTime
+from sqlalchemy import Column, Integer, String, Enum, ForeignKey, DateTime, Boolean
 from sqlalchemy.orm import relationship
 from backend.database import Base
 from datetime import datetime
@@ -18,6 +18,12 @@ class User(Base):
     email = Column(String, unique=True, index=True)
     hashed_password = Column(String)
     role = Column(String, default=UserRole.STUDENT)
+    
+    # New fields for enhancements
+    institute_name = Column(String, nullable=True)
+    otp_code = Column(String, nullable=True)
+    otp_expiry = Column(DateTime, nullable=True)
+    is_verified = Column(Boolean, default=False)
 
     # Relationships are defined in other models using backref
 

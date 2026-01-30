@@ -2,7 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { companyService } from '../services/companyService';
 import { authService } from '../services/api';
 import { useNavigate } from 'react-router-dom';
-import { Users, CheckCircle, Award, LogOut } from 'lucide-react';
+import { Users, CheckCircle, Award, LogOut, XCircle, ChevronDown, ChevronUp } from 'lucide-react';
+
+const REJECTION_REASONS = [
+  "Not suitable for this role",
+  "Position filled",
+  "Insufficient experience",
+  "Skillset mismatch",
+  "Other"
+];
 
 const CompanyDashboard = () => {
   const navigate = useNavigate();
@@ -11,6 +19,14 @@ const CompanyDashboard = () => {
   const [newInternship, setNewInternship] = useState({ title: '', description: '' });
   const [completionData, setCompletionData] = useState({}); // { appId: { hours: 0, policy: 'UGC' } }
   const [message, setMessage] = useState('');
+  
+  // Rejection Modal State
+  const [rejectModal, setRejectModal] = useState({ isOpen: false, appId: null });
+  const [rejectReason, setRejectReason] = useState('');
+  const [customReason, setCustomReason] = useState('');
+  
+  // Expanded Student Details
+  const [expandedRows, setExpandedRows] = useState({});
 
   useEffect(() => {
     loadApplications();
@@ -52,6 +68,28 @@ const CompanyDashboard = () => {
     }
   };
 
+  const openRejectModal = (appId) => {
+    setRejectModal({ isOpen: true, appId });
+    setRejectReason(REJECTION_REASONS[0]);
+    setCustomReason('');
+  };
+
+  const handleReject = async () => {
+    const reason = rejectReason === 'Other' ? customReason : rejectReason;
+    if (!reason) return alert("Please provide a rejection reason");
+
+    try {
+      await authService.rejectApplication(rejectModal.appId, reason);
+      setMessage('Application rejected successfully');
+      setRejectModal({ isOpen: false, appId: null });
+      loadApplications();
+      setTimeout(() => setMessage(''), 3000);
+    } catch (error) {
+      console.error(error);
+      setMessage('Failed to reject application');
+    }
+  };
+
   const updateCompletionData = (appId, field, value) => {
     setCompletionData(prev => ({
       ...prev,
@@ -59,11 +97,14 @@ const CompanyDashboard = () => {
     }));
   };
 
+  const toggleRow = (appId) => {
+    setExpandedRows(prev => ({ ...prev, [appId]: !prev[appId] }));
+  };
+
   // Calculate Summary Stats
   const totalApplicants = applications.length;
   const completedInternships = applications.filter(a => a.status === 'completed').length;
   const creditsGenerated = applications.reduce((sum, app) => {
-    // Sum up credits from all credit requests associated with this application
     const appCredits = app.credit_request?.reduce((s, c) => s + c.credits_calculated, 0) || 0;
     return sum + appCredits;
   }, 0);
@@ -101,7 +142,7 @@ const CompanyDashboard = () => {
         </button>
       </div>
 
-      {message && <div className="p-4 bg-green-100 text-green-700 rounded">{message}</div>}
+      {message && <div className={`p-4 rounded ${message.includes('Failed') ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>{message}</div>}
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -168,7 +209,7 @@ const CompanyDashboard = () => {
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Student ID</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Applicant</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Internship</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
@@ -176,51 +217,123 @@ const CompanyDashboard = () => {
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {applications.map((app) => (
-                <tr key={app.id}>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{app.student_id}</td>
+                <React.Fragment key={app.id}>
+                <tr>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      <div className="flex items-center cursor-pointer" onClick={() => toggleRow(app.id)}>
+                        {expandedRows[app.id] ? <ChevronUp size={16} className="mr-2"/> : <ChevronDown size={16} className="mr-2"/>}
+                        <div className="font-bold">{app.student?.username || 'Unknown Student'}</div>
+                      </div>
+                      <div className="text-gray-500 text-xs ml-6">{app.student?.email}</div>
+                  </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{app.internship?.title}</td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full 
-                      ${app.status === 'completed' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>
+                      ${app.status === 'completed' ? 'bg-green-100 text-green-800' : 
+                        app.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800'}`}>
                       {app.status}
                     </span>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                     {app.status === 'applied' && (
-                      <div className="flex space-x-2">
+                      <div className="flex space-x-2 items-center">
                         <input 
                           type="number" 
-                          placeholder="Hours" 
-                          className="w-20 border rounded px-2"
+                          placeholder="Hrs" 
+                          className="w-16 border rounded px-2 py-1"
                           onChange={(e) => updateCompletionData(app.id, 'hours', e.target.value)}
                         />
                         <select 
-                          className="border rounded px-2"
+                          className="border rounded px-2 py-1"
                           onChange={(e) => updateCompletionData(app.id, 'policy', e.target.value)}
                         >
                           <option value="UGC">UGC</option>
                           <option value="AICTE">AICTE</option>
                         </select>
                         <button 
-                          onClick={() => handleComplete(app.id)}
-                          className="text-green-600 hover:text-green-900"
+                            onClick={() => handleComplete(app.id)}
+                            className="text-white bg-green-500 hover:bg-green-600 px-3 py-1 rounded text-xs"
                         >
-                          Complete
+                            Approve
+                        </button>
+                        <button 
+                            onClick={() => openRejectModal(app.id)}
+                            className="text-white bg-red-500 hover:bg-red-600 px-3 py-1 rounded text-xs"
+                        >
+                            Reject
                         </button>
                       </div>
                     )}
-                    {app.status === 'completed' && (
-                        <span className="text-gray-500 text-xs">
-                            {app.credit_request?.length > 0 
-                                ? `Credits: ${app.credit_request[0].credits_calculated}` 
-                                : 'Processing Credits...'}
-                        </span>
+                    {app.status === 'rejected' && (
+                        <span className="text-red-500 text-xs italic">Rejected: {app.rejection_reason}</span>
                     )}
                   </td>
                 </tr>
+                {expandedRows[app.id] && (
+                    <tr className="bg-gray-50">
+                        <td colSpan="4" className="px-6 py-4">
+                            <div className="text-sm text-gray-700">
+                                <p><strong>Institute:</strong> {app.student?.institute_name || 'N/A'}</p>
+                                <p><strong>Email:</strong> {app.student?.email}</p>
+                                {/* Add more details if available */}
+                            </div>
+                        </td>
+                    </tr>
+                )}
+                </React.Fragment>
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Rejection Modal */}
+      {rejectModal.isOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 w-96 shadow-xl">
+                <div className="flex justify-between items-center mb-4">
+                    <h3 className="text-lg font-bold text-gray-800">Reject Application</h3>
+                    <button onClick={() => setRejectModal({ isOpen: false, appId: null })} className="text-gray-500 hover:text-gray-700">
+                        <XCircle size={24} />
+                    </button>
+                </div>
+                <p className="text-sm text-gray-600 mb-4">Please select a reason for rejecting this application. This will be sent to the applicant.</p>
+                
+                <select 
+                    className="w-full border p-2 rounded mb-4"
+                    value={rejectReason}
+                    onChange={(e) => setRejectReason(e.target.value)}
+                >
+                    {REJECTION_REASONS.map(r => (
+                        <option key={r} value={r}>{r}</option>
+                    ))}
+                </select>
+
+                {rejectReason === 'Other' && (
+                    <textarea 
+                        className="w-full border p-2 rounded mb-4"
+                        placeholder="Enter specific reason..."
+                        value={customReason}
+                        onChange={(e) => setCustomReason(e.target.value)}
+                        rows="3"
+                    />
+                )}
+
+                <div className="flex justify-end gap-2">
+                    <button 
+                        onClick={() => setRejectModal({ isOpen: false, appId: null })}
+                        className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded"
+                    >
+                        Cancel
+                    </button>
+                    <button 
+                        onClick={handleReject}
+                        className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
+                    >
+                        Confirm Rejection
+                    </button>
+                </div>
+            </div>
         </div>
       )}
     </div>

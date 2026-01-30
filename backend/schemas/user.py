@@ -8,6 +8,7 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     password: str
+    institute_name: Optional[str] = None
 
 class UserLogin(BaseModel):
     username: str
@@ -15,6 +16,8 @@ class UserLogin(BaseModel):
 
 class UserResponse(UserBase):
     id: int
+    institute_name: Optional[str] = None
+    is_verified: bool
 
     class Config:
         from_attributes = True

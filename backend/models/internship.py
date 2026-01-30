@@ -33,6 +33,7 @@ class Application(Base):
     status = Column(String, default=ApplicationStatus.APPLIED)
     hours_worked = Column(Integer, nullable=True)
     policy_used = Column(String, nullable=True) # UGC or AICTE
+    rejection_reason = Column(String, nullable=True)
 
     internship = relationship("Internship", backref="applications")
     student = relationship("backend.models.user.User", backref="applications")
